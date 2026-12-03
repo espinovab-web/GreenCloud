@@ -1,18 +1,52 @@
 ---
-- name: Instalar prometheus-node-exporter para telemetría del servidor
+- name: Instalar prometheus-node-exporter y prometheus
   ansible.builtin.apt:
-    name: prometheus-node-exporter
+    name:
+      - prometheus-node-exporter
+      - prometheus
     state: present
 
-- name: Permitir métricas de Node Exporter (9100) solo en RedPyme
+- name: Desplegar configuración de scrape de Prometheus
+  ansible.builtin.template:
+    src: ../../plantillas/prometheus.yml.j2
+    dest: /etc/prometheus/prometheus.yml
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reiniciar prometheus
+
+- name: Descargar clave GPG oficial de Grafana
+  ansible.builtin.get_url:
+    url: https://apt.grafana.com/gpg.key
+    dest: /etc/apt/keyrings/grafana.asc
+    mode: "0644"
+
+- name: Añadir repositorio APT oficial de Grafana
+  ansible.builtin.apt_repository:
+    repo: "deb [signed-by=/etc/apt/keyrings/grafana.asc] https://apt.grafana.com stable main"
+    state: present
+    filename: grafana
+
+- name: Instalar Grafana
+  ansible.builtin.apt:
+    name: grafana
+    state: present
+    update_cache: true
+
+- name: Permitir puertos de monitorización solo en RedPyme
   community.general.ufw:
     rule: allow
     src: "{{ red_interna }}"
-    port: "9100"
+    port: "{{ item }}"
     proto: tcp
+  loop: "{{ puertos_monitorizacion }}"
 
-- name: Asegurar servicio prometheus-node-exporter activo y habilitado
+- name: Asegurar servicios de monitorización activos y habilitados
   ansible.builtin.service:
-    name: prometheus-node-exporter
+    name: "{{ item }}"
     state: started
     enabled: true
+  loop:
+    - prometheus-node-exporter
+    - prometheus
+    - grafana-server

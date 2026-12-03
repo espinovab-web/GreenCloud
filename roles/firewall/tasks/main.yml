@@ -23,3 +23,8 @@
     state: enabled
     policy: deny
     direction: incoming
+
+- name: Habilitar el servicio ufw en systemd al arranque
+  ansible.builtin.service:
+    name: ufw
+    enabled: true

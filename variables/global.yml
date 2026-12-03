@@ -3,3 +3,7 @@ dominio_proyecto: "greencloud.valenciaport.local"
 puertos_web:
   - 80
   - 443
+puertos_monitorizacion:
+  - 9100
+  - 9090
+  - 3000

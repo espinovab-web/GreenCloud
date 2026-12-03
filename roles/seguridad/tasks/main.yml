@@ -4,6 +4,20 @@
     name: fail2ban
     state: present
 
+- name: Configurar fail2ban para usar systemd journal en Debian 12
+  ansible.builtin.copy:
+    dest: /etc/fail2ban/jail.local
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      [DEFAULT]
+      backend = systemd
+
+      [sshd]
+      enabled = true
+  notify: Reiniciar fail2ban
+
 - name: Deshabilitar acceso SSH directo como root
   ansible.builtin.lineinfile:
     path: /etc/ssh/sshd_config
