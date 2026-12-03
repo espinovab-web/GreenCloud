@@ -1,1 +1,11 @@
-
+---
+- name: Despliegue completo de ValenciAPort GreenCloud
+  hosts: all
+  become: true
+  vars_files:
+    - ../variables/global.yml
+  roles:
+    - firewall
+    - seguridad
+    - servicios_web
+    - monitorizacion

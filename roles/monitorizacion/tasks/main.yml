@@ -1,0 +1,18 @@
+---
+- name: Instalar prometheus-node-exporter para telemetría del servidor
+  ansible.builtin.apt:
+    name: prometheus-node-exporter
+    state: present
+
+- name: Permitir métricas de Node Exporter (9100) solo en RedPyme
+  community.general.ufw:
+    rule: allow
+    src: "{{ red_interna }}"
+    port: "9100"
+    proto: tcp
+
+- name: Asegurar servicio prometheus-node-exporter activo y habilitado
+  ansible.builtin.service:
+    name: prometheus-node-exporter
+    state: started
+    enabled: true

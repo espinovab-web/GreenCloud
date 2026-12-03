@@ -1,0 +1,20 @@
+---
+- name: Asegurar que nginx está instalado y activo
+  ansible.builtin.apt:
+    name: nginx
+    state: present
+
+- name: Desplegar página principal de ValenciAPort GreenCloud
+  ansible.builtin.template:
+    src: ../../plantillas/index.html.j2
+    dest: /var/www/html/index.html
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reiniciar nginx
+
+- name: Asegurar servicio nginx iniciado y habilitado al arranque
+  ansible.builtin.service:
+    name: nginx
+    state: started
+    enabled: true

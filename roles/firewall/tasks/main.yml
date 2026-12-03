@@ -1,0 +1,25 @@
+---
+- name: Asegurar que ufw está instalado
+  ansible.builtin.apt:
+    name: ufw
+    state: present
+
+- name: Permitir acceso SSH para administración
+  community.general.ufw:
+    rule: allow
+    port: "22"
+    proto: tcp
+
+- name: Permitir tráfico web solo desde la red interna RedPyme
+  community.general.ufw:
+    rule: allow
+    src: "{{ red_interna }}"
+    port: "{{ item }}"
+    proto: tcp
+  loop: "{{ puertos_web }}"
+
+- name: Activar ufw con política por defecto deny
+  community.general.ufw:
+    state: enabled
+    policy: deny
+    direction: incoming

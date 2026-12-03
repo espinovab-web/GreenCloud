@@ -1,0 +1,19 @@
+---
+- name: Instalar fail2ban para protección contra fuerza bruta
+  ansible.builtin.apt:
+    name: fail2ban
+    state: present
+
+- name: Deshabilitar acceso SSH directo como root
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: '^#?PermitRootLogin'
+    line: 'PermitRootLogin no'
+    state: present
+  notify: Reiniciar ssh
+
+- name: Asegurar servicio fail2ban iniciado y habilitado
+  ansible.builtin.service:
+    name: fail2ban
+    state: started
+    enabled: true

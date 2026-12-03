@@ -1,0 +1,5 @@
+red_interna: "192.168.1.0/24"
+dominio_proyecto: "greencloud.valenciaport.local"
+puertos_web:
+  - 80
+  - 443
