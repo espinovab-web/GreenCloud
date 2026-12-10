@@ -3,3 +3,8 @@
   ansible.builtin.service:
     name: prometheus
     state: restarted
+
+- name: Reiniciar grafana
+  ansible.builtin.service:
+    name: grafana-server
+    state: restarted

@@ -50,3 +50,19 @@
     - prometheus-node-exporter
     - prometheus
     - grafana-server
+
+- name: Aprovisionar data source de Prometheus en Grafana
+  ansible.builtin.copy:
+    dest: /etc/grafana/provisioning/datasources/prometheus.yml
+    owner: root
+    group: grafana
+    mode: "0640"
+    content: |
+      apiVersion: 1
+      datasources:
+        - name: Prometheus
+          type: prometheus
+          access: proxy
+          url: http://127.0.0.1:9090
+          isDefault: true
+  notify: Reiniciar grafana
