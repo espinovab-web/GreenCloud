@@ -13,6 +13,11 @@ $options = [
 ];
 
 $mensaje = "";
+$error = false;
+$filas = [];
+$resumen = [];
+$totalKwh = 0.0;
+
 try {
     $pdo = new PDO($dsn, $user, $pass, $options);
     $pdo->exec("CREATE TABLE IF NOT EXISTS registros_energia (
@@ -22,18 +27,39 @@ try {
         creado_en TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     )");
 
-    if ($_SERVER['REQUEST_METHOD'] === 'POST' && !empty($_POST['zona']) && isset($_POST['kwh'])) {
-        $stmt = $pdo->prepare("INSERT INTO registros_energia (zona, kwh_generados) VALUES (:zona, :kwh)");
-        $stmt->execute([
-            'zona' => trim($_POST['zona']),
-            'kwh'  => (float) $_POST['kwh']
-        ]);
-        $mensaje = "Registro guardado en {{ bd_nombre }}.";
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        $accion = $_POST['accion'] ?? 'crear';
+
+        if ($accion === 'eliminar' && !empty($_POST['id'])) {
+            $id = (int) $_POST['id'];
+            if ($id > 0) {
+                $stmt = $pdo->prepare("DELETE FROM registros_energia WHERE id = :id");
+                $stmt->execute(['id' => $id]);
+                $mensaje = "Registro #$id eliminado de {{ bd_nombre }}.";
+            }
+        } else {
+            $zona = trim($_POST['zona'] ?? '');
+            $kwhRaw = $_POST['kwh'] ?? '';
+
+            if ($zona === '' || !is_numeric($kwhRaw) || (float) $kwhRaw < 0) {
+                $mensaje = "Introduce una zona válida y un valor de kWh mayor o igual a 0.";
+                $error = true;
+            } else {
+                $stmt = $pdo->prepare("INSERT INTO registros_energia (zona, kwh_generados) VALUES (:zona, :kwh)");
+                $stmt->execute([
+                    'zona' => $zona,
+                    'kwh'  => round((float) $kwhRaw, 2)
+                ]);
+                $mensaje = "Registro guardado en {{ bd_nombre }}.";
+            }
+        }
     }
 
-    $filas = $pdo->query("SELECT id, zona, kwh_generados, creado_en FROM registros_energia ORDER BY id DESC LIMIT 10")->fetchAll();
+    $filas = $pdo->query("SELECT id, zona, kwh_generados, creado_en FROM registros_energia ORDER BY id DESC LIMIT 15")->fetchAll();
+    $resumen = $pdo->query("SELECT zona, COUNT(*) AS lecturas, ROUND(SUM(kwh_generados), 2) AS total_zona FROM registros_energia GROUP BY zona ORDER BY total_zona DESC")->fetchAll();
+    $totalKwh = (float) ($pdo->query("SELECT COALESCE(ROUND(SUM(kwh_generados), 2), 0) AS total FROM registros_energia")->fetchColumn() ?? 0);
 } catch (Throwable $e) {
-    $filas = [];
+    $error = true;
     $mensaje = "Error de conexión a MariaDB: " . htmlspecialchars($e->getMessage());
 }
 ?>
@@ -43,41 +69,103 @@ try {
   <meta charset="UTF-8">
   <title>ValenciAPort GreenCloud</title>
   <style>
-    body { font-family: Arial, sans-serif; max-width: 760px; margin: 40px auto; padding: 0 16px; }
-    form { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+    body { font-family: Arial, sans-serif; max-width: 860px; margin: 36px auto; padding: 0 16px; color: #1f2937; }
+    .top-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 20px; }
+    .card { border: 1px solid #d1d5db; border-radius: 6px; padding: 12px; background: #f9fafb; }
+    .card strong { display: block; font-size: 1.3rem; margin-top: 4px; }
+    form.inline-form { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
     input, button { padding: 8px 12px; }
-    table { width: 100%; border-collapse: collapse; }
-    th, td { border: 1px solid #ccc; padding: 8px; text-align: left; }
-    .msg { padding: 10px; background: #eef6ee; margin-bottom: 16px; }
+    button { cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 24px; }
+    th, td { border: 1px solid #d1d5db; padding: 8px; text-align: left; }
+    th { background: #f3f4f6; }
+    .msg { padding: 10px 12px; border-radius: 6px; margin-bottom: 16px; background: #ecfdf5; border: 1px solid #a7f3d0; }
+    .msg.err { background: #fef2f2; border-color: #fecaca; }
   </style>
 </head>
 <body>
-  <h1>ValenciAPort GreenCloud — Registro Energético</h1>
-  <p>Dominio: <strong>{{ dominio_proyecto }}</strong> | Base de datos: <strong>{{ bd_nombre }}</strong> | <a href="/grafana/">Abrir Grafana</a></p>
+  <div class="top-bar">
+    <div>
+      <h1>ValenciAPort GreenCloud — Registro Energético</h1>
+      <p>Dominio: <strong>{{ dominio_proyecto }}</strong> | BD: <strong>{{ bd_nombre }}</strong></p>
+    </div>
+    <div>
+      <a href="/grafana/">Abrir Grafana</a>
+    </div>
+  </div>
+
+  <div class="cards">
+    <div class="card">
+      <span>Total acumulado</span>
+      <strong><?= number_format($totalKwh, 2) ?> kWh</strong>
+    </div>
+    <div class="card">
+      <span>Zonas activas</span>
+      <strong><?= count($resumen) ?></strong>
+    </div>
+    <div class="card">
+      <span>Registros visibles</span>
+      <strong><?= count($filas) ?></strong>
+    </div>
+  </div>
 
   <?php if ($mensaje !== ""): ?>
-    <div class="msg"><?= htmlspecialchars($mensaje) ?></div>
+    <div class="msg <?= $error ? 'err' : '' ?>"><?= htmlspecialchars($mensaje) ?></div>
   <?php endif; ?>
 
-  <form method="post">
+  <form class="inline-form" method="post">
+    <input type="hidden" name="accion" value="crear">
     <input type="text" name="zona" placeholder="Zona (ej. Muelle Sur)" required>
-    <input type="number" step="0.01" name="kwh" placeholder="kWh generados" required>
+    <input type="number" step="0.01" min="0" name="kwh" placeholder="kWh generados" required>
     <button type="submit">Guardar registro</button>
   </form>
 
+  <h2>Últimos registros</h2>
   <table>
     <thead>
-      <tr><th>ID</th><th>Zona</th><th>kWh</th><th>Fecha</th></tr>
+      <tr><th>ID</th><th>Zona</th><th>kWh</th><th>Fecha</th><th>Acción</th></tr>
     </thead>
     <tbody>
-      <?php foreach ($filas as $f): ?>
-        <tr>
-          <td><?= (int)$f['id'] ?></td>
-          <td><?= htmlspecialchars($f['zona']) ?></td>
-          <td><?= htmlspecialchars($f['kwh_generados']) ?></td>
-          <td><?= htmlspecialchars($f['creado_en']) ?></td>
-        </tr>
-      <?php endforeach; ?>
+      <?php if (empty($filas)): ?>
+        <tr><td colspan="5">Sin registros todavía.</td></tr>
+      <?php else: ?>
+        <?php foreach ($filas as $f): ?>
+          <tr>
+            <td><?= (int) $f['id'] ?></td>
+            <td><?= htmlspecialchars($f['zona']) ?></td>
+            <td><?= htmlspecialchars($f['kwh_generados']) ?></td>
+            <td><?= htmlspecialchars($f['creado_en']) ?></td>
+            <td>
+              <form method="post" style="display:inline;">
+                <input type="hidden" name="accion" value="eliminar">
+                <input type="hidden" name="id" value="<?= (int) $f['id'] ?>">
+                <button type="submit">Borrar</button>
+              </form>
+            </td>
+          </tr>
+        <?php endforeach; ?>
+      <?php endif; ?>
+    </tbody>
+  </table>
+
+  <h2>Resumen por zona</h2>
+  <table>
+    <thead>
+      <tr><th>Zona</th><th>Lecturas</th><th>Total kWh</th></tr>
+    </thead>
+    <tbody>
+      <?php if (empty($resumen)): ?>
+        <tr><td colspan="3">Sin datos agregados.</td></tr>
+      <?php else: ?>
+        <?php foreach ($resumen as $r): ?>
+          <tr>
+            <td><?= htmlspecialchars($r['zona']) ?></td>
+            <td><?= (int) $r['lecturas'] ?></td>
+            <td><?= htmlspecialchars($r['total_zona']) ?></td>
+          </tr>
+        <?php endforeach; ?>
+      <?php endif; ?>
     </tbody>
   </table>
 </body>
