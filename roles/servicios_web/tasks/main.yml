@@ -63,3 +63,25 @@
     dest: /etc/nginx/sites-enabled/greencloud.conf
     state: link
   notify: Recargar nginx
+
+- name: Instalar PHP-FPM y extensión MySQL para conectar con MariaDB
+  ansible.builtin.apt:
+    name:
+      - php-fpm
+      - php-mysql
+    state: present
+
+- name: Asegurar servicio php8.2-fpm activo y habilitado
+  ansible.builtin.service:
+    name: php8.2-fpm
+    state: started
+    enabled: true
+
+- name: Desplegar aplicación web de ValenciAPort GreenCloud conectada a MariaDB
+  ansible.builtin.template:
+    src: ../../plantillas/index.php.j2
+    dest: /var/www/html/index.php
+    owner: www-data
+    group: www-data
+    mode: "0644"
+  notify: Recargar nginx
