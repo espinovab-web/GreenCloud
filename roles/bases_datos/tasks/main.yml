@@ -1,0 +1,23 @@
+---
+- name: Instalar servidor MariaDB y cliente en Debian 12
+  ansible.builtin.apt:
+    name:
+      - mariadb-server
+      - mariadb-client
+    state: present
+
+- name: Asegurar que MariaDB está iniciado y habilitado al arranque
+  ansible.builtin.service:
+    name: mariadb
+    state: started
+    enabled: true
+
+- name: Crear base de datos del proyecto ValenciAPort GreenCloud
+  ansible.builtin.shell: >
+    mysql -e "CREATE DATABASE IF NOT EXISTS \`{{ bd_nombre }}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+
+- name: Crear usuario de aplicación en localhost y asignar permisos
+  ansible.builtin.shell: >
+    mysql -e "CREATE USER IF NOT EXISTS '{{ bd_usuario }}'@'localhost' IDENTIFIED BY '{{ bd_clave }}';
+    GRANT ALL PRIVILEGES ON \`{{ bd_nombre }}\`.* TO '{{ bd_usuario }}'@'localhost';
+    FLUSH PRIVILEGES;"

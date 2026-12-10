@@ -7,3 +7,6 @@ puertos_monitorizacion:
   - 9100
   - 9090
   - 3000
+bd_nombre: "greencloud_db"
+bd_usuario: "greencloud_app"
+bd_clave: "GreenCloudPass_2026!"
