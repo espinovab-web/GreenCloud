@@ -8,4 +8,5 @@
     - firewall
     - seguridad
     - servicios_web
+    - bases_datos
     - monitorizacion

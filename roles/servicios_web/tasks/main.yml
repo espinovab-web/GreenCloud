@@ -18,3 +18,48 @@
     name: nginx
     state: started
     enabled: true
+
+- name: Asegurar openssl instalado para certificados TLS
+  ansible.builtin.apt:
+    name: openssl
+    state: present
+
+- name: Crear directorio para certificados TLS de GreenCloud
+  ansible.builtin.file:
+    path: /etc/ssl/greencloud
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Generar certificado TLS autofirmado para ValenciAPort GreenCloud
+  ansible.builtin.command: >
+    openssl req -x509 -nodes -days 365 -newkey rsa:2048
+    -keyout /etc/ssl/greencloud/greencloud.key
+    -out /etc/ssl/greencloud/greencloud.crt
+    -subj "/C=ES/ST=Valencia/L=Valencia/O=ValenciAPort/OU=GreenCloud/CN={{ dominio_proyecto }}"
+  args:
+    creates: /etc/ssl/greencloud/greencloud.crt
+  notify: Recargar nginx
+
+- name: Deshabilitar sitio default de Nginx
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  notify: Recargar nginx
+
+- name: Desplegar configuración HTTPS y reverse proxy de GreenCloud en Nginx
+  ansible.builtin.template:
+    src: ../../plantillas/greencloud-nginx.conf.j2
+    dest: /etc/nginx/sites-available/greencloud.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Recargar nginx
+
+- name: Activar sitio greencloud.conf en Nginx
+  ansible.builtin.file:
+    src: /etc/nginx/sites-available/greencloud.conf
+    dest: /etc/nginx/sites-enabled/greencloud.conf
+    state: link
+  notify: Recargar nginx
